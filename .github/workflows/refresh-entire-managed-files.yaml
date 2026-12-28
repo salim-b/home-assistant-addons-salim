@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@v5.7.0
+        uses: jdx/mise-action@v5.7.1
 
       - name: Install pinned plugins and regenerate the agent files
         id: sync
