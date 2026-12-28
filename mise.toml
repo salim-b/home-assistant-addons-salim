@@ -64,7 +64,7 @@ exec hk install --global --mise
 
 [tools]
   # arbitre v3 release assets are signed by release-v3.yaml called from release-plz on refs/heads/main (not a tag).
-  arbitre = { version = "3.1.0", workflow = "release-v3.yaml@refs/heads/main" }
+  arbitre = { version = "3.2.0", workflow = "release-v3.yaml@refs/heads/main" }
   copilot = { version = "v1.0.129", lazy = true }
   editorconfig-checker = "4.1.0"
   # Installs `entire` plugins on every mise install/use – a no-op at pin, the careful upgrade path otherwise
