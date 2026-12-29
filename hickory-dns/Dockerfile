@@ -1,5 +1,5 @@
 # Base image pinned to the bare Alpine branch tag plus digest – policy: repository-root KNOWLEDGE.md §"Base image version policy".
-ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24@sha256:5021aac8a4b7f2a1397e23a9749dfe9f736463ffa471df6b200216c68d530fe6
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.25@sha256:819f73d679a1b47a63b600c367c9c7c811326b0fc40e45aceafbc177b8ea39cd
 FROM ${BUILD_FROM}
 
 # apk pins: repository-root KNOWLEDGE.md §"apk package version policy" (updates become deliberate app releases);
