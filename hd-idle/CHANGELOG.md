@@ -2,6 +2,10 @@
 
 # Changelog
 
+## 0.2.6
+
+- Updated the underlying Home Assistant base image from `3.24-2026.11.1` to `3.24-2026.12.0`.
+
 ## 0.2.5
 
 - Internals: no behavior change – the `Dockerfile` pins the base image to the `3.24` branch tag plus its digest: the
