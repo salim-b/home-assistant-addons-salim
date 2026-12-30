@@ -429,29 +429,32 @@ per-upgrade configs are de-duplicated and compiled once, so two drifted pins in 
 (the first grouped apk PR's observed outcome: 0.3.6 → 0.3.7), and the `filePatterns` must cover every upgraded package
 file's directory in one rendered regex – a plain `{{packageFileDir}}` resolves to a single directory per branch and
 would bump only the first app's version in a multi-app grouped PR (every base-image update is one: all apps share the
-pinned dep) – so both bumpVersions entries render the union of the upgraded directories via the `lookupArray`/`distinct`
-handlebars template in `.github/renovate.jsonc` (verified 2026-12-09 by rendering it under the pinned Renovate 45.17.1's
-own `compile()` against the three apps' `config.{yaml,yml}` paths). The bumpType template renders `patch` when neither
-isMajor nor isMinor applies – digest-only updates included, so a repoint's version bumps even though its tag does not
-move. bumpVersions stays experimental – its first real multi-app execution is pending verification (TODO.md). Grouping
-is per update type (`apk-patch-version-pins` / `apk-minor-major-version-pins` branch slugs): split packages built from
-one APKBUILD share pkgver and pkgrel and drift together, so per-package PRs would leave the sibling pin stale in each
-PR's own tree – its build's `apk add` cannot resolve the stale pin and the automerge deadlocks against the sibling PR –
-while one grouped PR per upstream event carries every drifted pin and stays self-consistent (all updates sharing a
-`groupName` go into one branch/PR; Renovate docs, configuration-options: groupName/rebaseWhen, verified 2026-11-12).
-Residual edge: independent packages pinned in one Dockerfile can drift with different update types – the two group
-branches then both touch that Dockerfile and the automerging patch PR stays red until the minor/major PR merges (its
-build needs the newer sibling pin); the patch group then automerges once the minor/major PR lands and the branch
-conflicts with base (`rebaseWhen: conflicted` – repo-level, no behind-base rebasing), so the delay is bounded by the
-minor/major review. The version-guard workflow still passes on the Renovate PR as opened. The hosted app runs no custom
-post-upgrade commands (facts: §"CI: Renovate post-upgrade command execution"), so the changelog entry is filled
-post-merge by the CI changelog job instead. The rule's registryUrls branch value must stay on the Dockerfile
-`BUILD_FROM` default's branch: the base-image lane's custom regex manager extracts both registryUrls branch parameters
-as the same `ghcr.io/home-assistant/base` dep, so an Alpine-branch bump updates the Dockerfiles and the registryUrls in
-one branch/PR (point bumps keep the branch – §"Base image version policy"). The validate:apk-pins task derives the
-branch dynamically and remains the config-independent net, and it also cross-checks the apk rule's registryUrls branch
-pins against the Dockerfiles' BUILD_FROM defaults and guards the BUILD_FROM tag shape (a dated tag stops base-image
-updates silently; §"Base image version policy"). Floating apk packages are skipped (`unspecified-version`), as intended.
+pinned dep) – so both bumpVersions entries render the union of the upgraded directories via the
+`lookupArray`/`distinct`/`replace` handlebars template in `.github/renovate.jsonc` (the `replace` call regex-escapes
+each directory name, so the `.github/renovate.jsonc` custom-manager dep in a base-image branch bump cannot widen the
+pattern; verified 2026-12-09 by rendering it under the pinned Renovate 45.17.1's own `compile()` against the three apps'
+`config.{yaml,yml}` paths). The bumpType template renders `patch` when neither isMajor nor isMinor applies – digest-only
+updates included, so a repoint's version bumps even though its tag does not move. bumpVersions stays experimental –
+multi-app execution verified on base-image digest repoint PR #160 (all three apps' `config.yaml` versions bumped in one
+PR); the branch-bump variant is pending verification (TODO.md). Grouping is per update type (`apk-patch-version-pins` /
+`apk-minor-major-version-pins` branch slugs): split packages built from one APKBUILD share pkgver and pkgrel and drift
+together, so per-package PRs would leave the sibling pin stale in each PR's own tree – its build's `apk add` cannot
+resolve the stale pin and the automerge deadlocks against the sibling PR – while one grouped PR per upstream event
+carries every drifted pin and stays self-consistent (all updates sharing a `groupName` go into one branch/PR; Renovate
+docs, configuration-options: groupName/rebaseWhen, verified 2026-11-12). Residual edge: independent packages pinned in
+one Dockerfile can drift with different update types – the two group branches then both touch that Dockerfile and the
+automerging patch PR stays red until the minor/major PR merges (its build needs the newer sibling pin); the patch group
+then automerges once the minor/major PR lands and the branch conflicts with base (`rebaseWhen: conflicted` – repo-level,
+no behind-base rebasing), so the delay is bounded by the minor/major review. The version-guard workflow still passes on
+the Renovate PR as opened. The hosted app runs no custom post-upgrade commands (facts: §"CI: Renovate post-upgrade
+command execution"), so the changelog entry is filled post-merge by the CI changelog job instead. The rule's
+registryUrls branch value must stay on the Dockerfile `BUILD_FROM` default's branch: the base-image lane's custom regex
+manager extracts both registryUrls branch parameters as the same `ghcr.io/home-assistant/base` dep, so an Alpine-branch
+bump updates the Dockerfiles and the registryUrls in one branch/PR (point bumps keep the branch – §"Base image version
+policy"). The validate:apk-pins task derives the branch dynamically and remains the config-independent net, and it also
+cross-checks the apk rule's registryUrls branch pins against the Dockerfiles' BUILD_FROM defaults and guards the
+BUILD_FROM tag shape (a dated tag stops base-image updates silently; §"Base image version policy"). Floating apk
+packages are skipped (`unspecified-version`), as intended.
 
 **Release automation**, chained apk rules in `.github/renovate.jsonc`: apk updates are unscheduled – one of the repo's
 Renovate fast lanes (base-image updates are the other, §"Base image version policy"), PRs open on the next run at any
@@ -518,14 +521,16 @@ build-args either.
   bump arrives as a Renovate major update. pep440 on the bare tags would be wrong instead: a branch-number bump parses
   as a minor there, so `bumpVersions` would render the digest-class patch bump instead of the branch-bump minor. The
   custom regex manager extracts both registryUrls branch parameters from the apk rule as the same
-  `ghcr.io/home-assistant/base` dep (depName, datasource, packageName, versioning) and the rule sets
-  `separateMajorMinor: false` + `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold into ONE
-  `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run (2026-12-30):
-  one `renovate/docker-base` branch carries the Dockerfile pins and both registryUrls deps, and a stale digest update is
-  dropped as an upgrade collision in favour of the branch bump. The custom dep also carries `minimumReleaseAge: 0 days`
-  and an at-any-time schedule override after the weekly strip rule – otherwise the strip rule (manager `custom.regex`)
-  would schedule the whole base-image branch into the Sunday window and the release-age floor would pend it forever on
-  ghcr.io's missing timestamps.
+  `ghcr.io/home-assistant/base` dep (depName, datasource, packageName; the base packageRule supplies the versioning) and
+  the rule sets `separateMajorMinor: false` + `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold
+  into ONE `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run
+  (2026-12-30): one `renovate/docker-base` branch carries the Dockerfile pins and both registryUrls deps, and a stale
+  digest update is dropped as an upgrade collision in favour of the branch bump (lookup emits the version update before
+  the digest update, and branchify keeps the first update per package file – pinned-Renovate ordering, re-checked by the
+  TODO item on the first real branch bump). The custom dep also carries `minimumReleaseAge: 0 days` and an at-any-time
+  schedule override after the weekly strip rule – otherwise the strip rule (manager `custom.regex`) would schedule the
+  whole base-image branch into the Sunday window and the release-age floor would pend it forever on ghcr.io's missing
+  timestamps.
 - **Update classes**: point release (digest repoint) = patch app-version bump; Alpine branch bump = minor app-version
   bump (`bumpVersions` renders `{{#if isMajor}}minor{{else}}patch{{/if}}` – the branch bump is a Renovate major, the
   digest update falls into the else; the app only rebuilds the same pinned apk versions on the new Alpine branch, no
@@ -534,9 +539,9 @@ build-args either.
   the trust root either way: the dl-cdn index for apk, the branch tag's repoint for the base image), and the green
   multi-arch build matrix gates the merge by resolving the base image and every apk pin. A parallel digest PR cannot
   collide with a branch-bump PR: both share the one `renovate/docker-base` branch, so the digest update is either
-  already merged or superseded by the branch-bump PR (upgrade-collision dedupe keeps the major update). Existing
-  installs receive a base update only by updating the app (the image is baked at build time) – the same release model as
-  the apk pins.
+  already merged or superseded by the branch-bump PR (upgrade-collision dedupe keeps the version update; see the
+  tracking bullet above). Existing installs receive a base update only by updating the app (the image is baked at build
+  time) – the same release model as the apk pins.
 - **Changelog**: post-merge, the dep-bump workflow's changelog job (label `base_image`) inserts the section via the
   shared `changelog:dep-bump` task, like the apk lane. A branch bump's bullet names the old and new branch tags; a
   digest repoint's bullet names the point release: the job resolves the old and new digests to their dated release tags

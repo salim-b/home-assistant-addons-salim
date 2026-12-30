@@ -10,9 +10,9 @@ Drift = guided release (policy + why: root KNOWLEDGE.md §"apk package version p
 this task only on main pushes and the daily cron, never in the PR gate. Parsing and index/arch
 semantics are the shared apk_pins module (canary fixtures: mise run validate:apk-pin-parser). The
 task also guards the base-image pin shape and cross-checks the Alpine branch the Renovate config
-pins (apk registryUrls) against the Dockerfiles' BUILD_FROM defaults – the Alpine-branch-bump
-checklist's config-side edits, which fail silently when forgotten (root KNOWLEDGE.md §"Base image
-version policy").
+pins (apk registryUrls) against the Dockerfiles' BUILD_FROM defaults – the config-independent net
+for a registryUrls branch that diverges from the Dockerfiles' branch (the base-image lane's custom
+regex manager normally keeps them in sync; root KNOWLEDGE.md §"Base image version policy").
 """
 
 from __future__ import annotations
@@ -189,10 +189,10 @@ def _strip_jsonc_comments(text: str) -> str:
 def _config_urls(config_text: str) -> set[str]:
     """The Alpine branches pinned in the Renovate config's apk registryUrls.
 
-    config_text is the raw `.github/renovate.jsonc` content. The set is the Alpine-branch-bump
-    checklist's remaining config-side edit (the base-image branch lives only in the Dockerfiles'
-    bare branch tags since the branch-tag tracking scheme); empty when absent (only
-    presence-and-mismatch is checked – removing the key is a redesign, not drift).
+    config_text is the raw `.github/renovate.jsonc` content. The base-image lane's custom regex
+    manager normally keeps this set on the Dockerfiles' branch; the cross-check remains the
+    config-independent net (only presence-and-mismatch is checked – removing the key is a
+    redesign, not drift).
     """
     config = json.loads(_strip_jsonc_comments(config_text))
     urls: set[str] = set()
