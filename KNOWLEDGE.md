@@ -518,19 +518,27 @@ build-args either.
   comparable version (source-verified 2026-12-09, Renovate 45.17.1: lookup filters candidates by `isVersion`,
   `update-type.ts` classifies by comparing the `getMajor` numbers): dated tags, `latest` and digester tags are not
   versions and never propose updates; a point release arrives as a digest-only update of the bare tag; an Alpine branch
-  bump arrives as a Renovate major update. pep440 on the bare tags would be wrong instead: a branch-number bump parses
-  as a minor there, so `bumpVersions` would render the digest-class patch bump instead of the branch-bump minor. The
-  custom regex manager extracts both registryUrls branch parameters from the apk rule as the same
-  `ghcr.io/home-assistant/base` dep (depName, datasource, packageName; the base packageRule supplies the versioning) and
-  the rule sets `separateMajorMinor: false` + `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold
-  into ONE `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run
-  (2026-12-30): one `renovate/docker-base` branch carries the Dockerfile pins and both registryUrls deps, and a stale
-  digest update is dropped as an upgrade collision in favour of the branch bump (lookup emits the version update before
-  the digest update, and branchify keeps the first update per package file – pinned-Renovate ordering, re-checked by the
-  TODO item on the first real branch bump). The custom dep also carries `minimumReleaseAge: 0 days` and an at-any-time
-  schedule override after the weekly strip rule – otherwise the strip rule (manager `custom.regex`) would schedule the
-  whole base-image branch into the Sunday window and the release-age floor would pend it forever on ghcr.io's missing
-  timestamps.
+  bump arrives as a Renovate major update. The base packageRule overrides `commitMessageExtra` to show the full branch
+  tag in the PR title: the docker datasource's default major title renders `prettyNewMajor` (the parsed branch number
+  alone, dropping the fixed prefix), so the override renders `prettyNewVersion` for version bumps and `newDigestShort`
+  for digest/pin-digest updates (`equals updateType "digest"` / `isPinDigest` – `isDigest` is not an exposed template
+  field). Capturing the full tag in the `major` group instead cannot work: regex versioning parses each group with
+  `parseInt`, so adjacent branch tags parse to the same major and the branch bump disappears (verified 2026-12-30 in
+  Renovate 45.56.4). pep440 on the bare tags would be wrong instead: a branch-number bump parses as a minor there, so
+  `bumpVersions` would render the digest-class patch bump instead of the branch-bump minor. The custom regex manager
+  extracts both registryUrls branch parameters from the apk rule as the same `ghcr.io/home-assistant/base` dep (depName,
+  datasource, packageName; the base packageRule supplies the versioning) and the rule sets `separateMajorMinor: false` +
+  `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold into ONE `renovate/docker-base` branch/PR
+  for both update classes – verified in a Renovate 45.56.4 local dry-run (2026-12-30): one `renovate/docker-base` branch
+  carries the Dockerfile pins and both registryUrls deps, and a stale digest update is dropped as an upgrade collision
+  in favour of the branch bump (lookup emits the version update before the digest update, and branchify keeps the first
+  update per package file – pinned-Renovate ordering). The first real branch-bump PR (#162, 2026-12-30) confirmed the
+  single-PR mechanics: both registryUrls branch parameters updated alongside the Dockerfile pins, each app's
+  `config.yaml` version bumped MINOR, the `base_image` label without `needs-review`, and platform automerge armed and
+  merged by `app/renovate` once checks passed. The custom dep also carries `minimumReleaseAge: 0 days` and an
+  at-any-time schedule override after the weekly strip rule – otherwise the strip rule (manager `custom.regex`) would
+  schedule the whole base-image branch into the Sunday window and the release-age floor would pend it forever on
+  ghcr.io's missing timestamps.
 - **Update classes**: point release (digest repoint) = patch app-version bump; Alpine branch bump = minor app-version
   bump (`bumpVersions` renders `{{#if isMajor}}minor{{else}}patch{{/if}}` – the branch bump is a Renovate major, the
   digest update falls into the else; the app only rebuilds the same pinned apk versions on the new Alpine branch, no
