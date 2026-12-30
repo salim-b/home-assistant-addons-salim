@@ -445,12 +445,13 @@ build needs the newer sibling pin); the patch group then automerges once the min
 conflicts with base (`rebaseWhen: conflicted` – repo-level, no behind-base rebasing), so the delay is bounded by the
 minor/major review. The version-guard workflow still passes on the Renovate PR as opened. The hosted app runs no custom
 post-upgrade commands (facts: §"CI: Renovate post-upgrade command execution"), so the changelog entry is filled
-post-merge by the CI changelog job instead. The rule's registryUrls branch value must be updated together with the
-Dockerfile's `BUILD_FROM` default on an Alpine-branch bump of the pinned base image (point bumps keep the branch –
-§"Base image version policy"); the validate:apk-pins task derives the branch dynamically and remains the
-config-independent net, and it also cross-checks the apk rule's registryUrls branch pins against the Dockerfiles'
-BUILD_FROM defaults and guards the BUILD_FROM tag shape (a dated tag stops base-image updates silently; §"Base image
-version policy"). Floating apk packages are skipped (`unspecified-version`), as intended.
+post-merge by the CI changelog job instead. The rule's registryUrls branch value must stay on the Dockerfile
+`BUILD_FROM` default's branch: the base-image lane's custom regex manager extracts both `branch=v3.24` URLs as the same
+`ghcr.io/home-assistant/base` dep, so an Alpine-branch bump updates the Dockerfiles and the registryUrls in one
+branch/PR (point bumps keep the branch – §"Base image version policy"). The validate:apk-pins task derives the branch
+dynamically and remains the config-independent net, and it also cross-checks the apk rule's registryUrls branch pins
+against the Dockerfiles' BUILD_FROM defaults and guards the BUILD_FROM tag shape (a dated tag stops base-image updates
+silently; §"Base image version policy"). Floating apk packages are skipped (`unspecified-version`), as intended.
 
 **Release automation**, chained apk rules in `.github/renovate.jsonc`: apk updates are unscheduled – one of the repo's
 Renovate fast lanes (base-image updates are the other, §"Base image version policy"), PRs open on the next run at any
@@ -509,30 +510,47 @@ build-args either.
   visible PR instead of silent content drift. `deploy:local` re-pins the device copy's FROM refs to the device-arch
   manifest digest either way – tag+digest refs are fetched BY digest, preserving the on-device build's
   no-registry-round-trip invariant (§"Supervisor: DNS resolution chain (CoreDNS)").
-- **Renovate tracking** (dockerfile manager, docker datasource; base packageRule in `.github/renovate.jsonc`): the regex
-  versioning `^3\.(?<major>\d+)$` makes the branch number the comparable version (source-verified 2026-12-09, Renovate
-  45.17.1: lookup filters candidates by `isVersion`, `update-type.ts` classifies by comparing the `getMajor` numbers):
-  dated tags, `latest` and digester tags are not versions and never propose updates; a point release arrives as a
-  digest-only update of the bare tag; an Alpine branch bump arrives as a major update PR (`3.24` → `3.25`). pep440 on
-  the bare tags would be wrong instead: `3.24` → `3.25` parses as a minor there and would automerge while the apk rule's
-  registryUrls stay on the old branch.
-- **Update classes**: point release (digest repoint) = patch app-version bump (`bumpVersions` renders `patch` for digest
-  updates – source-verified 2026-12-09, Renovate `bump-versions.ts`), automerged once CI is green (platformAutomerge;
-  §"CI: Branch protection and platform-native automerge") – the same trust class as the automerged apk patch pins
-  (upstream's release pipeline is the trust root either way: the dl-cdn index for apk, the branch tag's repoint for the
-  base image). A branch bump = major, human review under `needs-review` (breaking userspace, s6-overlay or bashio
-  potential the green build cannot certify). Existing installs receive a base update only by updating the app (the image
-  is baked at build time) – the same release model as the apk pins.
+- **Renovate tracking** (dockerfile manager + a custom regex manager for the apk rule's registryUrls; docker datasource;
+  base packageRule in `.github/renovate.jsonc`): the regex versioning `^3\.(?<major>\d+)$` makes the branch number the
+  comparable version (source-verified 2026-12-09, Renovate 45.17.1: lookup filters candidates by `isVersion`,
+  `update-type.ts` classifies by comparing the `getMajor` numbers): dated tags, `latest` and digester tags are not
+  versions and never propose updates; a point release arrives as a digest-only update of the bare tag; an Alpine branch
+  bump arrives as a Renovate major update (`3.24` → `3.25`). pep440 on the bare tags would be wrong instead: `3.24` →
+  `3.25` parses as a minor there, so `bumpVersions` would render the digest-class patch bump instead of the branch-bump
+  minor. The custom regex manager extracts both `branch=v3.24` URLs from the apk rule's registryUrls as the same
+  `ghcr.io/home-assistant/base` dep (depName, datasource, packageName, versioning) and the rule sets
+  `separateMajorMinor: false` + `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold into ONE
+  `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run (2026-12-30: 6
+  flattened updates → one `renovate/docker-base` branch, registryUrls deps at the same branchName and schedule; with a
+  stale 3.24 digest the digest upgrades are dropped as upgrade collisions in favour of the 3.25 major). The custom dep
+  also carries `minimumReleaseAge: 0 days` and an at-any-time schedule override after the weekly strip rule – otherwise
+  the strip rule (manager `custom.regex`) would schedule the whole base-image branch into the Sunday window and the
+  release-age floor would pend it forever on ghcr.io's missing timestamps.
+- **Update classes**: point release (digest repoint) = patch app-version bump; Alpine branch bump = minor app-version
+  bump (`bumpVersions` renders `{{#if isMajor}}minor{{else}}patch{{/if}}` – the branch bump is a Renovate major, the
+  digest update falls into the else; the app only rebuilds the same pinned apk versions on the new Alpine branch, no
+  user-facing breaking change). Both automerge once CI is green (platformAutomerge; §"CI: Branch protection and
+  platform-native automerge") – the same trust class as the automerged apk patch pins (upstream's release pipeline is
+  the trust root either way: the dl-cdn index for apk, the branch tag's repoint for the base image), and the green
+  multi-arch build matrix gates the merge by resolving the base image and every apk pin. A parallel digest PR cannot
+  collide with a branch-bump PR: both share the one `renovate/docker-base` branch, so the digest update is either
+  already merged or superseded by the branch-bump PR (upgrade-collision dedupe keeps the major update). Existing
+  installs receive a base update only by updating the app (the image is baked at build time) – the same release model as
+  the apk pins.
 - **Changelog**: post-merge, the dep-bump workflow's changelog job (label `base_image`) inserts the section via the
-  shared `changelog:dep-bump` task, like the apk lane. A digest repoint's bullet names the point release: the job
-  resolves the old and new digests to their dated release tags through the registry (`.github/scripts/base_release.py`;
-  a Renovate digest-only PR shows digest short forms only), falling back to digest short forms when the registry lookup
-  fails. No nudge analog: a released digest resolves immediately – no per-arch index race like apk's.
-- **Alpine branch bump checklist** (rare, reviewer of the major PR): update the apk rule's registryUrls branch (`v3.24`
-  → `v3.25`) in the PR before merge – apk update PRs would otherwise propose stale versions; app versions and changelogs
-  are handled by the PR itself (`bumpVersions` renders major). The validate:apk-pins alarm derives the branch from the
-  BUILD_FROM default dynamically (`apk_pins.build_branch` strips the digest) and cross-checks the apk pins against the
-  new branch – pins that don't resolve there are repointed by the apk fast lane (§"apk package version policy").
+  shared `changelog:dep-bump` task, like the apk lane. A branch bump's bullet names the branch tags (`3.24` → `3.25`); a
+  digest repoint's bullet names the point release: the job resolves the old and new digests to their dated release tags
+  through the registry (`.github/scripts/base_release.py`; a Renovate digest-only PR shows digest short forms only),
+  falling back to digest short forms when the registry lookup fails. No nudge analog: a released digest resolves
+  immediately – no per-arch index race like apk's.
+- **Alpine branch bump lane** (automated, no reviewer edit): the branch-bump PR carries the Dockerfile `BUILD_FROM` pins
+  (new branch tag + digest), the apk rule's registryUrls branch pins (custom regex manager, same branch/PR), and each
+  app's minor `config.yaml` version bump; it automerges once the multi-arch build matrix is green. Residual manual case:
+  if a pinned apk version no longer exists in the new branch's APKINDEX, the PR's `apk add pkg=pin` build fails and
+  blocks the merge (required `Build gate`) – repoint the stale pin(s) in that PR by hand before merge; the apk Renovate
+  lane only sees the new branch after merge. After merge the validate:apk-pins alarm derives the branch from the
+  BUILD_FROM default dynamically (`apk_pins.build_branch` strips the digest) and cross-checks the pins against the new
+  branch (§"apk package version policy").
 - **Silent-failure net**: a BUILD_FROM default that is not the bare branch tag (a dated tag, `latest`, a digest-only
   ref) fails the regex versioning's `isVersion` check and stops base-image updates with no error at all; the
   registryUrls cross-check cannot see same-branch drift. The validate:apk-pins alarm fails on exactly that shape (tag ≠
@@ -798,12 +816,12 @@ itself.
   automerged like the apk patch lane, §"Base image version policy"); version bumps carry their new digest along; and the
   one-time `pinDigest` update that digest-pins the devcontainer image (top-level `pinDigests`; manual – no automerge
   rule matches the devcontainer manager).
-- The ghcr-image managers (dockerfile: base-image ARG defaults + apk pins; devcontainer: the devcontainer image)
-  override the floor to `0 days`: rationale in renovate.jsonc's floor rule – in short, ghcr.io reports no release
-  timestamps and the apk datasource's support is only partial, so under `timestamp-required` a nonzero floor holds these
-  updates pending indefinitely over green required checks (observed: devcontainer v6 PR #84, fixed 2026-12-09), while
-  the multi-arch build and human review gate the dockerfile manager's updates and the devcontainer manager stays manual
-  regardless.
+- The ghcr-image managers (dockerfile: base-image ARG defaults + apk pins; devcontainer: the devcontainer image) and the
+  base-image rule's registryUrls custom-manager dep override the floor to `0 days`: rationale in renovate.jsonc's floor
+  rule – in short, ghcr.io reports no release timestamps and the apk datasource's support is only partial, so under
+  `timestamp-required` a nonzero floor holds these updates pending indefinitely over green required checks (observed:
+  devcontainer v6 PR #84, fixed 2026-12-09), while the multi-arch build gates the automerged base-image updates, the apk
+  minor/major lanes keep human review, and the devcontainer manager stays manual regardless.
 
 ## CI: Renovate package-rule matching
 
@@ -815,19 +833,21 @@ inherits it from any broader matching rule. Hence the discipline in this config:
 packageName spelling and keep no dual spellings; manager-wide rules are scoped by package; merge-critical fields
 (`automerge`, labels) are set explicitly in each rule rather than left to inheritance; `automergeStrategy` is uniform,
 so it lives once at top level; the weekly schedule strip is owned by one dedicated rule – a schedule mismatch across
-managers would open one-sided desync PRs, so the strip must not be spread over per-manager copies.
+managers would open one-sided desync PRs, so the strip must not be spread over per-manager copies; the base-image rule's
+registryUrls dep (custom.regex) is carved back to at-any-time by a later rule matching the package, since the strip
+matches by manager only.
 
 ## CI: needs-review label
 
 The `needs-review` GitHub label marks an automated change whose merge-readiness green CI cannot certify – a human must
 review it before merge. It is a disposition label, orthogonal to the Renovate category labels (`apk_pin`, `base_image`,
 `github_actions`, `mise_tools`, `supervisor_pin`), and both directions of its invariant hold by construction: every
-Renovate lane without a matching automerge rule carries the label (apk pin minor/major, base-image Alpine branch bumps,
-devcontainer image updates, GitHub Actions majors and digest updates, the always-manual actions `home-assistant/{/,}**`
-and `nick-fields/retry`, mise and hk majors, and the release-notes-only reviews `gh-actions-lock` and the entire-plugin
-set), and nothing labeled `needs-review` automerges. If a lane gains automerge, removing the label from its packageRule
-is part of that change. `addLabels` from multiple matching rules union (the gh-actions-lock rule's three labels prove
-it), so a package scoped into several rules is labeled once. The label's GitHub description states the same semantics.
+Renovate lane without a matching automerge rule carries the label (apk pin minor/major, devcontainer image updates,
+GitHub Actions majors and digest updates, the always-manual actions `home-assistant/{/,}**` and `nick-fields/retry`,
+mise and hk majors, and the release-notes-only reviews `gh-actions-lock` and the entire-plugin set), and nothing labeled
+`needs-review` automerges. If a lane gains automerge, removing the label from its packageRule is part of that change.
+`addLabels` from multiple matching rules union (the gh-actions-lock rule's three labels prove it), so a package scoped
+into several rules is labeled once. The label's GitHub description states the same semantics.
 
 ## CI: Renovate post-upgrade command execution
 

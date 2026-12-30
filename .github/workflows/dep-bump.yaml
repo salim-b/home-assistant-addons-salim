@@ -4,10 +4,11 @@ name: Dependency pin bump
 # version policy" and §"Base image version policy"):
 #
 # changelog: a merged renovate[bot] apk_pin or base_image PR gets its templated changelog section(s)
-# inserted post-merge (Renovate automerges patch-class apk bumps and base-image digest repoints
-# without one; a repoint's bullet names the resolved point release). Docs-only CHANGELOG.md commit
-# pushed with the haos-apps-committer GitHub App installation token (a main-required-checks bypass
-# actor; mechanics in root KNOWLEDGE.md §"CI: Branch protection and platform-native automerge").
+# inserted post-merge (Renovate automerges patch-class apk bumps and all base-image updates without
+# one; a digest repoint's bullet names the resolved point release, a branch bump its tags).
+# Docs-only CHANGELOG.md commit pushed with the haos-apps-committer GitHub App installation token (a
+# main-required-checks bypass actor; mechanics in root KNOWLEDGE.md §"CI: Branch protection and
+# platform-native automerge").
 #
 # nudge (apk pins only): Alpine repushes land per-arch asynchronously, so an early bump PR
 # legitimately stays red until every arch index serves the new pin (the PR build's apk add fails on
