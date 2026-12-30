@@ -2,6 +2,10 @@
 
 # Changelog
 
+## 0.3.0
+
+- Updated the underlying Home Assistant base image from `3.24` to `3.25`.
+
 ## 0.2.6
 
 - Updated the underlying Home Assistant base image from `3.24-2026.11.1` to `3.24-2026.12.0`.
