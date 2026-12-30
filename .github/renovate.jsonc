@@ -106,17 +106,16 @@
     },
     {
       "customType": "regex",
-      "description": "The Alpine branch pinned in the apk packageRule's registryUrls (`branch=vX.Y`, one URL per arch): it must move together with the base image's bare branch tag (`BUILD_FROM=…:<branch>@sha256:…`), or apk update PRs would propose stale-branch versions and the validate:apk-pins cross-check would fail on main. Same depName, datasource, packageName and versioning as the dockerfile manager's base-image dep, so Renovate folds both into the same branch/PR (the hk pair pattern) and an Alpine branch bump updates the Dockerfiles and these URLs together – no reviewer edit needed (facts: root KNOWLEDGE.md §\"Base image version policy\"). The matchString requires the dl-cdn URL so prose mentioning the branch parameter never matches.",
+      "description": "The Alpine branch pinned in the apk packageRule's registryUrls (`branch=vX.Y`, one URL per arch): it must move together with the base image's bare branch tag (`BUILD_FROM=…:<branch>@sha256:…`), or apk update PRs would propose stale-branch versions and the validate:apk-pins cross-check would fail on main. Same depName, datasource and packageName as the dockerfile manager's base-image dep (the base packageRule supplies the versioning), so Renovate folds both into the same branch/PR (the hk pair pattern) and an Alpine branch bump updates the Dockerfiles and these URLs together – no reviewer edit needed (facts: root KNOWLEDGE.md §\"Base image version policy\"). The matchString requires the complete quoted dl-cdn registryUrl so prose mentioning the branch parameter never matches.",
       "managerFilePatterns": [
         "/^\\.github/renovate\\.jsonc$/"
       ],
       "matchStrings": [
-        "dl-cdn\\.alpinelinux\\.org/alpine\\?branch=v(?<currentValue>\\d+\\.\\d+)"
+        "https://dl-cdn\\.alpinelinux\\.org/alpine\\?branch=v(?<currentValue>\\d+\\.\\d+)&[^\"\\s]*\""
       ],
       "datasourceTemplate": "docker",
       "depNameTemplate": "ghcr.io/home-assistant/base",
-      "packageNameTemplate": "ghcr.io/home-assistant/base",
-      "versioningTemplate": "regex:^3\\.(?<major>\\d+)$"
+      "packageNameTemplate": "ghcr.io/home-assistant/base"
     }
   ],
   "packageRules": [
@@ -129,7 +128,7 @@
         {
           "name": "app config version bump for apk pin updates",
           "filePatterns": [
-            "/^({{#each (distinct (lookupArray upgrades \"packageFileDir\"))}}{{{.}}}{{#unless @last}}|{{/unless}}{{/each}})/config\\.(yaml|yml)$/"
+            "/^({{#each (distinct (lookupArray upgrades \"packageFileDir\"))}}{{replace \"([.+*?()|\\[\\]{}^$])\" \"\\$1\" .}}{{#unless @last}}|{{/unless}}{{/each}})/config\\.(yaml|yml)$/"
           ],
           "matchStrings": [
             "(?:^|\\n)version:[ \\t]*[\"']?(?<version>[^ \\t\"'\\n#][^\"'\\n#]*?)[\"']?[ \\t]*(?:#.*)?(?:\\r?\\n|$)"
@@ -173,7 +172,7 @@
       ]
     },
     {
-      "description": "HA base image updates (the BUILD_FROM ARG default in every app's Dockerfile, pinned to the bare Alpine branch tag plus digest – `<branch>@sha256:…`; upstream repoints the branch tag to the branch's newest point release, so the digest is what makes the pin immutable): the regex versioning makes the branch number the comparable version, so dated point-release tags (`<branch>-<date>`), `latest` and the registry's digester tags are not versions at all and never propose updates. A point release arrives as a digest-only update of the bare tag; an Alpine branch bump arrives as a MAJOR update instead of the manual edit the dated-tag scheme needed – pep440 on the bare tags would be wrong: a branch-number bump parses as a minor there, so bumpVersions would render the digest-class patch bump instead of the branch-bump minor. Both classes automerge once CI is green (platformAutomerge; repository-root KNOWLEDGE.md §\"CI: Branch protection and platform-native automerge\"): the green multi-arch build matrix resolves the base image and every apk pin, and the branch bump rebuilds the same pinned apk versions on the new Alpine branch – no user-facing breaking change, so a branch bump bumps each app's config.yaml version MINOR while a digest repoint bumps it PATCH (bumpVersions; same matchString and filePatterns mechanics as the apk rule). separateMajorMinor: false collapses both update types into the one `docker-base` branch/PR, so a parallel digest PR is either already merged or superseded by the branch-bump PR (Renovate's upgrade-collision dedupe keeps the major upgrade) – never two conflicting PRs; the custom manager above folds the apk rule's registryUrls branch pin into the same PR, so apk update PRs stay on the right branch and validate:apk-pins stays green on main. minimumReleaseAge: 0 days exempts the registryUrls dep from the ghcr release-age floor like the dockerfile manager (facts: repository-root KNOWLEDGE.md §\"CI: Renovate release-age floor\"). Fast lane: the dockerfile manager sits outside the weekly schedule strip, like the apk pins (the schedule override rule below keeps the registryUrls dep on the same at-any-time cadence). The changelog entry is filled post-merge by the dep-bump workflow (base_image label; shared changelog:dep-bump task; a digest repoint resolves to its dated release tag, falling back to digest short forms).",
+      "description": "HA base image updates (the BUILD_FROM ARG default in every app's Dockerfile, pinned to the bare Alpine branch tag plus digest – `<branch>@sha256:…`; upstream repoints the branch tag to the branch's newest point release, so the digest is what makes the pin immutable): the regex versioning makes the branch number the comparable version, so dated point-release tags (`<branch>-<date>`), `latest` and the registry's digester tags are not versions at all and never propose updates. A point release arrives as a digest-only update of the bare tag; an Alpine branch bump arrives as a MAJOR update instead of the manual edit the dated-tag scheme needed – pep440 on the bare tags would be wrong: a branch-number bump parses as a minor there, so bumpVersions would render the digest-class patch bump instead of the branch-bump minor. Both classes automerge once CI is green (platformAutomerge; repository-root KNOWLEDGE.md §\"CI: Branch protection and platform-native automerge\"): the green multi-arch build matrix resolves the base image and every apk pin, and the branch bump rebuilds the same pinned apk versions on the new Alpine branch – no user-facing breaking change, so a branch bump bumps each app's config.yaml version MINOR while a digest repoint bumps it PATCH (bumpVersions; same matchString and filePatterns mechanics as the apk rule). separateMajorMinor: false collapses both update types into the one `docker-base` branch/PR, so a parallel digest PR is either already merged or superseded by the branch-bump PR (Renovate's upgrade-collision dedupe keeps the first update per package file – lookup emits the version update before the digest update) – never two conflicting PRs; the custom manager above folds the apk rule's registryUrls branch pin into the same PR, so apk update PRs stay on the right branch and validate:apk-pins stays green on main. minimumReleaseAge: 0 days exempts the registryUrls dep from the ghcr release-age floor like the dockerfile manager (facts: repository-root KNOWLEDGE.md §\"CI: Renovate release-age floor\"). Fast lane: the dockerfile manager sits outside the weekly schedule strip, like the apk pins (the schedule override rule below keeps the registryUrls dep on the same at-any-time cadence). The changelog entry is filled post-merge by the dep-bump workflow (base_image label; shared changelog:dep-bump task; a digest repoint resolves to its dated release tag, falling back to digest short forms).",
       "matchDatasources": [
         "docker"
       ],
@@ -191,7 +190,7 @@
         {
           "name": "app config version bump for base image updates",
           "filePatterns": [
-            "/^({{#each (distinct (lookupArray upgrades \"packageFileDir\"))}}{{{.}}}{{#unless @last}}|{{/unless}}{{/each}})/config\\.(yaml|yml)$/"
+            "/^({{#each (distinct (lookupArray upgrades \"packageFileDir\"))}}{{replace \"([.+*?()|\\[\\]{}^$])\" \"\\$1\" .}}{{#unless @last}}|{{/unless}}{{/each}})/config\\.(yaml|yml)$/"
           ],
           "matchStrings": [
             "(?:^|\\n)version:[ \\t]*[\"']?(?<version>[^ \\t\"'\\n#][^\"'\\n#]*?)[\"']?[ \\t]*(?:#.*)?(?:\\r?\\n|$)"
@@ -222,7 +221,7 @@
       "automerge": false
     },
     {
-      "description": "The weekly dependency strip: one rule owns the schedule of every manager except the dockerfile manager – apk pin and base-image updates are the unscheduled fast lanes. A mismatched per-manager schedule would open one-sided desync PRs on off-window runs, so the strip lives in exactly one rule. The strip gates branch/PR creation only – automerged PRs merge whenever branch protection's required checks go green (facts: repository-root KNOWLEDGE.md §\"CI: Branch protection and platform-native automerge\"; release-age timing: §\"CI: Renovate release-age floor\").",
+      "description": "The weekly dependency strip: one rule owns the schedule of every manager except the dockerfile manager (the base-image package is carved back to at-any-time by the rule below) – apk pin and base-image updates are the unscheduled fast lanes. A mismatched per-manager schedule would open one-sided desync PRs on off-window runs, so the strip lives in exactly one rule. The strip gates branch/PR creation only – automerged PRs merge whenever branch protection's required checks go green (facts: repository-root KNOWLEDGE.md §\"CI: Branch protection and platform-native automerge\"; release-age timing: §\"CI: Renovate release-age floor\").",
       "matchManagers": [
         "custom.regex",
         "devcontainer",
@@ -235,7 +234,7 @@
       ]
     },
     {
-      "description": "Base image updates ride the unscheduled fast lane, not the weekly strip: the base image's registryUrls pin is a custom.regex dep (custom manager above), which the strip rule would otherwise schedule. Re-assert the at-any-time schedule for the whole base-image package after the strip rule so both the dockerfile manager dep and the registryUrls dep fold into one branch with the same cadence (facts: repository-root KNOWLEDGE.md §\"Base image version policy\").",
+      "description": "Base image updates ride the unscheduled fast lane, not the weekly strip: the base image's registryUrls pin is a custom.regex dep (custom manager above), which the strip rule would otherwise schedule. Renovate evaluates `schedule` on the branch config, which inherits the branch's first upgrade's fields – here the custom.regex dep, since custom managers extract after regular managers – so re-assert the at-any-time schedule for the whole base-image package after the strip rule (facts: repository-root KNOWLEDGE.md §\"Base image version policy\").",
       "matchDatasources": [
         "docker"
       ],
