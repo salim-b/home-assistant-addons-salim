@@ -1,6 +1,6 @@
 # https://contributors.home-assistant.io/apps/guides/dockerfile/
 # Base image pinned to the bare Alpine branch tag plus digest – policy: repository-root KNOWLEDGE.md §"Base image version policy".
-ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24@sha256:79952bf1e1155b2b2480898792a3168a133bc4c094ed5c0bf343fc2a0d06f858
+ARG BUILD_FROM=ghcr.io/home-assistant/base:3.25@sha256:819f73d679a1b47a63b600c367c9c7c811326b0fc40e45aceafbc177b8ea39cd
 FROM ${BUILD_FROM}
 
 # Pinned apk versions: the app's runtime logic encodes nfs-utils's interface (exportfs's export-table/fsid semantics
