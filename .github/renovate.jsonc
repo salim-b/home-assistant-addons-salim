@@ -111,7 +111,7 @@
         "/^\\.github/renovate\\.jsonc$/"
       ],
       "matchStrings": [
-        "https://dl-cdn\\.alpinelinux\\.org/alpine\\?branch=v(?<currentValue>\\d+\\.\\d+)&[^\"\\s]*\""
+        "https://dl-cdn\\.alpinelinux\\.org/alpine\\?[^\"\\s]*branch=v(?<currentValue>\\d+\\.\\d+)[^\"\\s]*\""
       ],
       "datasourceTemplate": "docker",
       "depNameTemplate": "ghcr.io/home-assistant/base",
@@ -234,7 +234,7 @@
       ]
     },
     {
-      "description": "Base image updates ride the unscheduled fast lane, not the weekly strip: the base image's registryUrls pin is a custom.regex dep (custom manager above), which the strip rule would otherwise schedule. Renovate evaluates `schedule` on the branch config, which inherits the branch's first upgrade's fields – here the custom.regex dep, since custom managers extract after regular managers – so re-assert the at-any-time schedule for the whole base-image package after the strip rule (facts: repository-root KNOWLEDGE.md §\"Base image version policy\").",
+      "description": "Base image updates ride the unscheduled fast lane, not the weekly strip: the base image's registryUrls pin is a custom.regex dep (custom manager above), which the strip rule would otherwise schedule. Renovate evaluates `schedule` on the branch config, which inherits the branch's first upgrade's fields – the custom.regex dep, since custom managers extract last and branchify reverses the flattened update list – so re-assert the at-any-time schedule for the whole base-image package after the strip rule (facts: repository-root KNOWLEDGE.md §\"Base image version policy\").",
       "matchDatasources": [
         "docker"
       ],
