@@ -185,10 +185,11 @@ facts live in the repository-root `KNOWLEDGE.md`; procedures in the skills under
   natively regardless. Nothing in the repository references `CLAUDE.md` (verified 2026-11-14). If such legacy sessions
   ever matter again, a one-line `@AGENTS.md` `CLAUDE.md` import is the Windows-safe replacement.
 
-- Verify the base-image branch-bump lane on the first real Alpine branch-bump PR (the 3.24 → 3.25 PR recreated after the
-  lane change): the registryUrls custom-manager dep must update both `branch=v3.25` URLs in `.github/renovate.jsonc` in
-  the same PR as the Dockerfile pins, `bumpVersions` must bump each app minor, the PR must carry `base_image` and no
-  `needs-review`, and its required checks must arm platform automerge; a parallel digest PR must be superseded in the
-  same `renovate/docker-base` branch rather than opened as a second PR. Verified locally in Renovate 45.56.4's dry-run
-  (extraction, branch grouping, collision dedupe, config/template rendering), but the branch pipeline runs only on the
-  hosted app (root `KNOWLEDGE.md` §"Base image version policy"). Remove this item once observed.
+- Verify the base-image branch-bump lane on the first real Alpine branch-bump PR (the PR recreated after the lane
+  change): the registryUrls custom-manager dep must update both registryUrls branch parameters in
+  `.github/renovate.jsonc` in the same PR as the Dockerfile pins, `bumpVersions` must bump each app minor, the PR must
+  carry `base_image` and no `needs-review`, and its required checks must arm platform automerge; a parallel digest PR
+  must be superseded in the same `renovate/docker-base` branch rather than opened as a second PR. Verified locally in
+  Renovate 45.56.4's dry-run (extraction, branch grouping, collision dedupe, config/template rendering), but the branch
+  pipeline runs only on the hosted app (root `KNOWLEDGE.md` §"Base image version policy"). Remove this item once
+  observed.

@@ -446,12 +446,12 @@ conflicts with base (`rebaseWhen: conflicted` – repo-level, no behind-base reb
 minor/major review. The version-guard workflow still passes on the Renovate PR as opened. The hosted app runs no custom
 post-upgrade commands (facts: §"CI: Renovate post-upgrade command execution"), so the changelog entry is filled
 post-merge by the CI changelog job instead. The rule's registryUrls branch value must stay on the Dockerfile
-`BUILD_FROM` default's branch: the base-image lane's custom regex manager extracts both `branch=v3.24` URLs as the same
-`ghcr.io/home-assistant/base` dep, so an Alpine-branch bump updates the Dockerfiles and the registryUrls in one
-branch/PR (point bumps keep the branch – §"Base image version policy"). The validate:apk-pins task derives the branch
-dynamically and remains the config-independent net, and it also cross-checks the apk rule's registryUrls branch pins
-against the Dockerfiles' BUILD_FROM defaults and guards the BUILD_FROM tag shape (a dated tag stops base-image updates
-silently; §"Base image version policy"). Floating apk packages are skipped (`unspecified-version`), as intended.
+`BUILD_FROM` default's branch: the base-image lane's custom regex manager extracts both registryUrls branch parameters
+as the same `ghcr.io/home-assistant/base` dep, so an Alpine-branch bump updates the Dockerfiles and the registryUrls in
+one branch/PR (point bumps keep the branch – §"Base image version policy"). The validate:apk-pins task derives the
+branch dynamically and remains the config-independent net, and it also cross-checks the apk rule's registryUrls branch
+pins against the Dockerfiles' BUILD_FROM defaults and guards the BUILD_FROM tag shape (a dated tag stops base-image
+updates silently; §"Base image version policy"). Floating apk packages are skipped (`unspecified-version`), as intended.
 
 **Release automation**, chained apk rules in `.github/renovate.jsonc`: apk updates are unscheduled – one of the repo's
 Renovate fast lanes (base-image updates are the other, §"Base image version policy"), PRs open on the next run at any
@@ -515,17 +515,17 @@ build-args either.
   comparable version (source-verified 2026-12-09, Renovate 45.17.1: lookup filters candidates by `isVersion`,
   `update-type.ts` classifies by comparing the `getMajor` numbers): dated tags, `latest` and digester tags are not
   versions and never propose updates; a point release arrives as a digest-only update of the bare tag; an Alpine branch
-  bump arrives as a Renovate major update (`3.24` → `3.25`). pep440 on the bare tags would be wrong instead: `3.24` →
-  `3.25` parses as a minor there, so `bumpVersions` would render the digest-class patch bump instead of the branch-bump
-  minor. The custom regex manager extracts both `branch=v3.24` URLs from the apk rule's registryUrls as the same
+  bump arrives as a Renovate major update. pep440 on the bare tags would be wrong instead: a branch-number bump parses
+  as a minor there, so `bumpVersions` would render the digest-class patch bump instead of the branch-bump minor. The
+  custom regex manager extracts both registryUrls branch parameters from the apk rule as the same
   `ghcr.io/home-assistant/base` dep (depName, datasource, packageName, versioning) and the rule sets
   `separateMajorMinor: false` + `groupName: docker-base`, so the Dockerfile pins and the registryUrls fold into ONE
-  `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run (2026-12-30: 6
-  flattened updates → one `renovate/docker-base` branch, registryUrls deps at the same branchName and schedule; with a
-  stale 3.24 digest the digest upgrades are dropped as upgrade collisions in favour of the 3.25 major). The custom dep
-  also carries `minimumReleaseAge: 0 days` and an at-any-time schedule override after the weekly strip rule – otherwise
-  the strip rule (manager `custom.regex`) would schedule the whole base-image branch into the Sunday window and the
-  release-age floor would pend it forever on ghcr.io's missing timestamps.
+  `renovate/docker-base` branch/PR for both update classes – verified in a Renovate 45.56.4 local dry-run (2026-12-30):
+  one `renovate/docker-base` branch carries the Dockerfile pins and both registryUrls deps, and a stale digest update is
+  dropped as an upgrade collision in favour of the branch bump. The custom dep also carries `minimumReleaseAge: 0 days`
+  and an at-any-time schedule override after the weekly strip rule – otherwise the strip rule (manager `custom.regex`)
+  would schedule the whole base-image branch into the Sunday window and the release-age floor would pend it forever on
+  ghcr.io's missing timestamps.
 - **Update classes**: point release (digest repoint) = patch app-version bump; Alpine branch bump = minor app-version
   bump (`bumpVersions` renders `{{#if isMajor}}minor{{else}}patch{{/if}}` – the branch bump is a Renovate major, the
   digest update falls into the else; the app only rebuilds the same pinned apk versions on the new Alpine branch, no
@@ -538,7 +538,7 @@ build-args either.
   installs receive a base update only by updating the app (the image is baked at build time) – the same release model as
   the apk pins.
 - **Changelog**: post-merge, the dep-bump workflow's changelog job (label `base_image`) inserts the section via the
-  shared `changelog:dep-bump` task, like the apk lane. A branch bump's bullet names the branch tags (`3.24` → `3.25`); a
+  shared `changelog:dep-bump` task, like the apk lane. A branch bump's bullet names the old and new branch tags; a
   digest repoint's bullet names the point release: the job resolves the old and new digests to their dated release tags
   through the registry (`.github/scripts/base_release.py`; a Renovate digest-only PR shows digest short forms only),
   falling back to digest short forms when the registry lookup fails. No nudge analog: a released digest resolves
@@ -820,8 +820,8 @@ itself.
   base-image rule's registryUrls custom-manager dep override the floor to `0 days`: rationale in renovate.jsonc's floor
   rule – in short, ghcr.io reports no release timestamps and the apk datasource's support is only partial, so under
   `timestamp-required` a nonzero floor holds these updates pending indefinitely over green required checks (observed:
-  devcontainer v6 PR #84, fixed 2026-12-09), while the multi-arch build gates the automerged base-image updates, the apk
-  minor/major lanes keep human review, and the devcontainer manager stays manual regardless.
+  devcontainer major-bump PR #84, fixed 2026-12-09), while the multi-arch build gates the automerged base-image updates,
+  the apk minor/major lanes keep human review, and the devcontainer manager stays manual regardless.
 
 ## CI: Renovate package-rule matching
 
